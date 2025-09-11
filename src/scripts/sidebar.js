@@ -24,6 +24,9 @@ class SidebarManager {
     // Get DOM elements
     this.jsonDisplay = this.sidebar.querySelector('.json-display');
     this.toggleButton = this.sidebar.querySelector('.sidebar-toggle');
+    this.exportBtn = document.getElementById('export-json-btn');
+    this.importBtn = document.getElementById('import-json-btn');
+    this.fileInput = document.getElementById('import-file-input');
     
     // Set up event listeners
     this.setupEventListeners();
@@ -58,6 +61,27 @@ class SidebarManager {
     if (this.toggleButton) {
       this.toggleButton.addEventListener('click', () => {
         this.toggle();
+      });
+    }
+
+    // Export button
+    if (this.exportBtn) {
+      this.exportBtn.addEventListener('click', () => {
+        this.exportToFile();
+      });
+    }
+
+    // Import button
+    if (this.importBtn) {
+      this.importBtn.addEventListener('click', () => {
+        this.fileInput.click();
+      });
+    }
+
+    // File input
+    if (this.fileInput) {
+      this.fileInput.addEventListener('change', (event) => {
+        this.handleFileImport(event);
       });
     }
 
@@ -387,6 +411,39 @@ class SidebarManager {
       errors,
       warnings
     };
+  }
+
+  /**
+   * Handle file import
+   * @param {Event} event - File input change event
+   */
+  handleFileImport(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (file.type !== 'application/json' && !file.name.endsWith('.json')) {
+      this.showLoadFeedback(false, 'Please select a JSON file');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const jsonString = e.target.result;
+        this.loadFromJSON(jsonString);
+      } catch (error) {
+        this.showLoadFeedback(false, 'Failed to read file');
+      }
+    };
+
+    reader.onerror = () => {
+      this.showLoadFeedback(false, 'Failed to read file');
+    };
+
+    reader.readAsText(file);
+    
+    // Reset file input
+    event.target.value = '';
   }
 
   /**
