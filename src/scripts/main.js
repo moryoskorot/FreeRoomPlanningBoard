@@ -222,14 +222,15 @@ class AppState {
    * Update entity properties
    * @param {string} id - Entity ID
    * @param {object} properties - Properties to update
+   * @param {boolean} isDragOperation - Whether this is from a drag operation
    * @returns {boolean} Success status
    */
-  updateEntity(id, properties) {
+  updateEntity(id, properties, isDragOperation = false) {
     const entity = this.getEntity(id);
     if (!entity) return false;
 
-    // Apply grid snapping to position updates
-    if (this.snapToGrid) {
+    // Apply grid snapping only during drag operations, not manual input
+    if (this.snapToGrid && isDragOperation) {
       if (properties.hasOwnProperty('x')) {
         properties.x = Utils.snapToGrid(properties.x, this.gridSize);
       }

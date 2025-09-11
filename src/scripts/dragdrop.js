@@ -51,7 +51,7 @@ class DragDropManager {
         event.preventDefault();
 
         // Select the entity
-        this.app.state.setSelectedEntity(entityId);
+        this.app.state.selectEntity(entityId, entity.type);
 
         // Start drag operation
         this.startDrag(entity, event, entityElement);
@@ -137,8 +137,8 @@ class DragDropManager {
 
     applySnapping(x, y, entity) {
         // Grid snapping (always enabled)
-        let snappedX = snapToGrid(x, this.gridSize);
-        let snappedY = snapToGrid(y, this.gridSize);
+        let snappedX = Utils.snapToGrid(x, this.gridSize);
+        let snappedY = Utils.snapToGrid(y, this.gridSize);
 
         // Edge-to-edge snapping with other entities
         const edgeSnap = this.getEdgeSnapPosition(snappedX, snappedY, entity);
@@ -237,23 +237,13 @@ class DragDropManager {
     }
 
     updateEntityPosition(x, y) {
-        // Update the entity data
-        this.dragEntity.x = x;
-        this.dragEntity.y = y;
-
-        // Trigger visual update
-        this.app.canvas.updateEntityElement(this.dragEntity);
+        // Update the entity via AppState with drag operation flag
+        this.app.state.updateEntity(this.dragEntity.id, { x, y }, true);
         
         // Update property inputs if this entity is selected
-        if (this.app.state.selectedEntityId === this.dragEntity.id) {
-            this.app.toolbar.updatePropertyInputs(this.dragEntity);
+        if (this.app.state.selectedId === this.dragEntity.id) {
+            this.app.toolbarManager.updatePropertyInputs(this.dragEntity);
         }
-
-        // Trigger state change event for JSON update
-        this.app.state.dispatchEvent('entityUpdated', {
-            entityId: this.dragEntity.id,
-            entity: this.dragEntity
-        });
     }
 
     updateDragFeedback(x, y) {
@@ -349,8 +339,8 @@ class DragDropManager {
         this.dragEntity.y = this.startPosition.y;
 
         // Update visual state
-        this.app.canvas.updateEntityElement(this.dragEntity);
-        this.app.toolbar.updatePropertyInputs(this.dragEntity);
+        this.app.canvasManager.updateEntityElement(this.dragEntity);
+        this.app.toolbarManager.updatePropertyInputs(this.dragEntity);
 
         // Clean up and end drag
         this.clearDragFeedback();
