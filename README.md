@@ -2,6 +2,14 @@
 
 A simple web application for organizing rooms and objects using drag-and-drop functionality with real-time JSON visualization.
 
+## 🚀 Live Demo
+
+**[Try the application here: https://moryoskorot.github.io/FreeRoomPlanningBoard/](https://moryoskorot.github.io/FreeRoomPlanningBoard/)**
+
+---
+
+*This project was developed with the assistance of [Cline](https://cline.bot), an AI coding assistant.*
+
 ## Project Overview
 
 This is an in-memory room planning application that allows users to create, organize, and manage rooms and objects within those rooms through an intuitive drag-and-drop interface. The application maintains all data in JSON format without requiring a database.
