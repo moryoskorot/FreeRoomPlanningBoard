@@ -1,5 +1,5 @@
 /**
- * Sidebar Manager - Handles JSON display and real-time updates
+ * Sidebar Manager - Handles JSON display and import/export functionality
  * Free Room Planning Board
  */
 
@@ -9,8 +9,12 @@ class SidebarManager {
     this.appState = app.state;
     this.sidebar = document.getElementById('json-sidebar');
     this.jsonDisplay = null;
-    this.toggleButton = null;
+    this.toggleBtn = null;
+    this.exportBtn = null;
+    this.importBtn = null;
+    this.fileInput = null;
     this.isCollapsed = false;
+    this.expandButton = null;
     
     this.init();
   }
@@ -23,7 +27,7 @@ class SidebarManager {
     
     // Get DOM elements
     this.jsonDisplay = this.sidebar.querySelector('.json-display');
-    this.toggleButton = this.sidebar.querySelector('.sidebar-toggle');
+    this.toggleBtn = document.getElementById('toggle-json-sidebar');
     this.exportBtn = document.getElementById('export-json-btn');
     this.importBtn = document.getElementById('import-json-btn');
     this.fileInput = document.getElementById('import-file-input');
@@ -31,7 +35,7 @@ class SidebarManager {
     // Set up event listeners
     this.setupEventListeners();
     
-    // Initial render
+    // Initial update
     this.updateJSON();
   }
 
@@ -58,8 +62,8 @@ class SidebarManager {
     });
 
     // Toggle button
-    if (this.toggleButton) {
-      this.toggleButton.addEventListener('click', () => {
+    if (this.toggleBtn) {
+      this.toggleBtn.addEventListener('click', () => {
         this.toggle();
       });
     }
@@ -132,8 +136,11 @@ class SidebarManager {
       };
 
       // Format JSON with syntax highlighting
-      const formattedJSON = Utils.formatJsonWithSyntaxHighlighting(displayData);
-      this.jsonDisplay.innerHTML = formattedJSON;
+      const formattedJSON = Utils.formatJsonWithSyntaxHighlighting 
+        ? Utils.formatJsonWithSyntaxHighlighting(displayData)
+        : JSON.stringify(displayData, null, 2);
+      
+      this.jsonDisplay.textContent = JSON.stringify(displayData, null, 2);
       
       // Update accessibility
       this.jsonDisplay.setAttribute('aria-label', 
@@ -143,274 +150,6 @@ class SidebarManager {
       console.error('Error updating JSON display:', error);
       this.jsonDisplay.textContent = 'Error displaying JSON data';
     }
-  }
-
-  /**
-   * Toggle sidebar visibility
-   */
-  toggle() {
-    this.isCollapsed = !this.isCollapsed;
-    
-    if (this.isCollapsed) {
-      this.collapse();
-    } else {
-      this.expand();
-    }
-  }
-
-  /**
-   * Collapse the sidebar
-   */
-  collapse() {
-    this.sidebar.classList.add('collapsed');
-    this.isCollapsed = true;
-    
-    // Create expand button if it doesn't exist
-    this.createExpandButton();
-    
-    // Update toggle button text
-    if (this.toggleButton) {
-      this.toggleButton.textContent = '→';
-      this.toggleButton.setAttribute('aria-label', 'Expand JSON sidebar');
-    }
-    
-    // Emit event for layout adjustments
-    this.appState.emit('sidebar-collapsed', { sidebar: 'json' });
-  }
-
-  /**
-   * Expand the sidebar
-   */
-  expand() {
-    this.sidebar.classList.remove('collapsed');
-    this.isCollapsed = false;
-    
-    // Remove expand button
-    this.removeExpandButton();
-    
-    // Update toggle button text
-    if (this.toggleButton) {
-      this.toggleButton.textContent = '×';
-      this.toggleButton.setAttribute('aria-label', 'Collapse JSON sidebar');
-    }
-    
-    // Emit event for layout adjustments
-    this.appState.emit('sidebar-expanded', { sidebar: 'json' });
-  }
-
-  /**
-   * Create expand button for collapsed state
-   */
-  createExpandButton() {
-    // Remove existing button first
-    this.removeExpandButton();
-    
-    const expandBtn = document.createElement('button');
-    expandBtn.className = 'sidebar-expand-btn';
-    expandBtn.textContent = 'JSON';
-    expandBtn.setAttribute('aria-label', 'Expand JSON sidebar');
-    expandBtn.style.right = '0';
-    
-    expandBtn.addEventListener('click', () => {
-      this.expand();
-    });
-    
-    document.body.appendChild(expandBtn);
-    this.expandButton = expandBtn;
-  }
-
-  /**
-   * Remove expand button
-   */
-  removeExpandButton() {
-    if (this.expandButton && this.expandButton.parentNode) {
-      this.expandButton.parentNode.removeChild(this.expandButton);
-      this.expandButton = null;
-    }
-  }
-
-  /**
-   * Get formatted JSON string
-   * @returns {string} Formatted JSON
-   */
-  getFormattedJSON() {
-    const state = this.appState.getState();
-    return JSON.stringify(state, null, 2);
-  }
-
-  /**
-   * Copy JSON to clipboard
-   */
-  async copyToClipboard() {
-    try {
-      const jsonString = this.getFormattedJSON();
-      await navigator.clipboard.writeText(jsonString);
-      
-      // Show feedback
-      this.showCopyFeedback();
-      
-    } catch (error) {
-      console.error('Failed to copy JSON to clipboard:', error);
-      
-      // Fallback for older browsers
-      this.fallbackCopyToClipboard();
-    }
-  }
-
-  /**
-   * Fallback copy method for older browsers
-   */
-  fallbackCopyToClipboard() {
-    const jsonString = this.getFormattedJSON();
-    const textArea = document.createElement('textarea');
-    textArea.value = jsonString;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    textArea.style.top = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.focus();
-    textArea.select();
-    
-    try {
-      document.execCommand('copy');
-      this.showCopyFeedback();
-    } catch (error) {
-      console.error('Fallback copy failed:', error);
-    }
-    
-    document.body.removeChild(textArea);
-  }
-
-  /**
-   * Show copy feedback to user
-   */
-  showCopyFeedback() {
-    // Create temporary feedback element
-    const feedback = document.createElement('div');
-    feedback.textContent = 'JSON copied to clipboard!';
-    feedback.style.position = 'fixed';
-    feedback.style.top = '20px';
-    feedback.style.right = '20px';
-    feedback.style.background = '#28A745';
-    feedback.style.color = 'white';
-    feedback.style.padding = '8px 16px';
-    feedback.style.borderRadius = '4px';
-    feedback.style.zIndex = '1000';
-    feedback.style.fontSize = '14px';
-    feedback.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
-    
-    document.body.appendChild(feedback);
-    
-    // Remove after 2 seconds
-    setTimeout(() => {
-      if (feedback.parentNode) {
-        feedback.parentNode.removeChild(feedback);
-      }
-    }, 2000);
-  }
-
-  /**
-   * Load JSON data from string
-   * @param {string} jsonString - JSON string to load
-   */
-  loadFromJSON(jsonString) {
-    try {
-      const data = JSON.parse(jsonString);
-      this.appState.loadState(data);
-      
-      // Show success feedback
-      this.showLoadFeedback(true);
-      
-    } catch (error) {
-      console.error('Failed to load JSON:', error);
-      this.showLoadFeedback(false, error.message);
-    }
-  }
-
-  /**
-   * Show load feedback to user
-   * @param {boolean} success - Whether load was successful
-   * @param {string} error - Error message if failed
-   */
-  showLoadFeedback(success, error = null) {
-    const feedback = document.createElement('div');
-    feedback.textContent = success ? 
-      'JSON data loaded successfully!' : 
-      `Failed to load JSON: ${error}`;
-    feedback.style.position = 'fixed';
-    feedback.style.top = '20px';
-    feedback.style.right = '20px';
-    feedback.style.background = success ? '#28A745' : '#DC3545';
-    feedback.style.color = 'white';
-    feedback.style.padding = '8px 16px';
-    feedback.style.borderRadius = '4px';
-    feedback.style.zIndex = '1000';
-    feedback.style.fontSize = '14px';
-    feedback.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
-    feedback.style.maxWidth = '300px';
-    feedback.style.wordWrap = 'break-word';
-    
-    document.body.appendChild(feedback);
-    
-    // Remove after 3 seconds
-    setTimeout(() => {
-      if (feedback.parentNode) {
-        feedback.parentNode.removeChild(feedback);
-      }
-    }, 3000);
-  }
-
-  /**
-   * Validate JSON structure
-   * @param {object} data - JSON data to validate
-   * @returns {object} Validation result
-   */
-  validateJSONStructure(data) {
-    const errors = [];
-    const warnings = [];
-    
-    // Check required properties
-    if (!data.hasOwnProperty('rooms')) {
-      errors.push('Missing "rooms" property');
-    } else if (!Array.isArray(data.rooms)) {
-      errors.push('"rooms" must be an array');
-    }
-    
-    if (!data.hasOwnProperty('objects')) {
-      errors.push('Missing "objects" property');
-    } else if (!Array.isArray(data.objects)) {
-      errors.push('"objects" must be an array');
-    }
-    
-    // Validate room structures
-    if (data.rooms && Array.isArray(data.rooms)) {
-      data.rooms.forEach((room, index) => {
-        const required = ['id', 'name', 'x', 'y', 'width', 'height'];
-        required.forEach(prop => {
-          if (!room.hasOwnProperty(prop)) {
-            errors.push(`Room ${index}: missing "${prop}" property`);
-          }
-        });
-      });
-    }
-    
-    // Validate object structures
-    if (data.objects && Array.isArray(data.objects)) {
-      data.objects.forEach((object, index) => {
-        const required = ['id', 'name', 'x', 'y', 'width', 'height', 'color'];
-        required.forEach(prop => {
-          if (!object.hasOwnProperty(prop)) {
-            errors.push(`Object ${index}: missing "${prop}" property`);
-          }
-        });
-      });
-    }
-    
-    return {
-      isValid: errors.length === 0,
-      errors,
-      warnings
-    };
   }
 
   /**
@@ -467,11 +206,164 @@ class SidebarManager {
       URL.revokeObjectURL(url);
       
       // Show success feedback
-      this.showCopyFeedback();
+      this.showFeedback('JSON exported successfully!', true);
       
     } catch (error) {
       console.error('Failed to export JSON file:', error);
+      this.showFeedback('Failed to export JSON file', false);
     }
+  }
+
+  /**
+   * Load JSON data from string
+   * @param {string} jsonString - JSON string to load
+   */
+  loadFromJSON(jsonString) {
+    try {
+      const data = JSON.parse(jsonString);
+      
+      // Validate structure
+      const validation = this.validateJSONStructure(data);
+      if (!validation.isValid) {
+        this.showLoadFeedback(false, validation.errors.join(', '));
+        return;
+      }
+      
+      this.appState.loadState(data);
+      
+      // Show success feedback
+      this.showLoadFeedback(true);
+      
+    } catch (error) {
+      console.error('Failed to load JSON:', error);
+      this.showLoadFeedback(false, error.message);
+    }
+  }
+
+  /**
+   * Validate JSON structure
+   * @param {object} data - JSON data to validate
+   * @returns {object} Validation result
+   */
+  validateJSONStructure(data) {
+    const errors = [];
+    
+    // Check required properties
+    if (!data.hasOwnProperty('rooms')) {
+      errors.push('Missing "rooms" property');
+    } else if (!Array.isArray(data.rooms)) {
+      errors.push('"rooms" must be an array');
+    }
+    
+    if (!data.hasOwnProperty('objects')) {
+      errors.push('Missing "objects" property');
+    } else if (!Array.isArray(data.objects)) {
+      errors.push('"objects" must be an array');
+    }
+    
+    return {
+      isValid: errors.length === 0,
+      errors
+    };
+  }
+
+  /**
+   * Get formatted JSON string
+   * @returns {string} Formatted JSON
+   */
+  getFormattedJSON() {
+    const state = this.appState.getState();
+    return JSON.stringify(state, null, 2);
+  }
+
+  /**
+   * Show load feedback to user
+   * @param {boolean} success - Whether load was successful
+   * @param {string} error - Error message if failed
+   */
+  showLoadFeedback(success, error = null) {
+    const message = success ? 
+      'JSON data loaded successfully!' : 
+      `Failed to load JSON: ${error}`;
+    this.showFeedback(message, success);
+  }
+
+  /**
+   * Show feedback to user
+   * @param {string} message - Message to show
+   * @param {boolean} success - Whether this is a success message
+   */
+  showFeedback(message, success = true) {
+    const feedback = document.createElement('div');
+    feedback.textContent = message;
+    feedback.style.position = 'fixed';
+    feedback.style.top = '20px';
+    feedback.style.right = '20px';
+    feedback.style.background = success ? '#28A745' : '#DC3545';
+    feedback.style.color = 'white';
+    feedback.style.padding = '8px 16px';
+    feedback.style.borderRadius = '4px';
+    feedback.style.zIndex = '1000';
+    feedback.style.fontSize = '14px';
+    feedback.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+    feedback.style.maxWidth = '300px';
+    feedback.style.wordWrap = 'break-word';
+    
+    document.body.appendChild(feedback);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+      if (feedback.parentNode) {
+        feedback.parentNode.removeChild(feedback);
+      }
+    }, 3000);
+  }
+
+  /**
+   * Toggle sidebar visibility
+   */
+  toggle() {
+    this.isCollapsed = !this.isCollapsed;
+    
+    if (this.isCollapsed) {
+      this.collapse();
+    } else {
+      this.expand();
+    }
+  }
+
+  /**
+   * Collapse the sidebar
+   */
+  collapse() {
+    this.sidebar.classList.add('collapsed');
+    this.isCollapsed = true;
+    
+    // Update toggle button text
+    if (this.toggleBtn) {
+      this.toggleBtn.textContent = '→';
+      this.toggleBtn.setAttribute('aria-label', 'Expand JSON sidebar');
+    }
+    
+    // Emit event for layout adjustments
+    this.appState.emit('sidebar-collapsed', { sidebar: 'json' });
+  }
+
+  /**
+   * Expand the sidebar
+   */
+  expand() {
+    this.sidebar.classList.remove('collapsed');
+    this.isCollapsed = false;
+    
+    // Update toggle button text
+    if (this.toggleBtn) {
+      this.toggleBtn.textContent = '×';
+      this.toggleBtn.setAttribute('aria-label', 'Collapse JSON sidebar');
+    }
+    
+    // Emit event for layout adjustments
+    this.appState.emit('sidebar-expanded', { sidebar: 'json' });
   }
 
   /**
