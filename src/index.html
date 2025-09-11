@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free Room Planning Board</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/toolbar.css">
+    <link rel="stylesheet" href="styles/canvas.css">
+    <link rel="stylesheet" href="styles/sidebar.css">
+</head>
+<body>
+    <!-- Fixed Toolbar at top -->
+    <header class="toolbar" id="toolbar">
+        <div class="toolbar-section toolbar-actions">
+            <button id="add-room-btn" class="toolbar-btn">Add Room</button>
+            <button id="add-object-btn" class="toolbar-btn">Add Object</button>
+        </div>
+        
+        <div class="toolbar-separator">|</div>
+        
+        <div class="toolbar-section toolbar-properties" id="property-panel">
+            <div class="property-group">
+                <label for="prop-x">X:</label>
+                <input type="number" id="prop-x" class="property-input" min="0" step="10">
+            </div>
+            <div class="property-group">
+                <label for="prop-y">Y:</label>
+                <input type="number" id="prop-y" class="property-input" min="0" step="10">
+            </div>
+            <div class="property-group">
+                <label for="prop-width">W:</label>
+                <input type="number" id="prop-width" class="property-input" min="10" step="10">
+            </div>
+            <div class="property-group">
+                <label for="prop-height">H:</label>
+                <input type="number" id="prop-height" class="property-input" min="10" step="10">
+            </div>
+            <div class="property-group">
+                <label for="prop-color">Color:</label>
+                <div class="color-input-group">
+                    <input type="color" id="prop-color-picker" class="color-picker">
+                    <input type="text" id="prop-color" class="property-input color-hex" placeholder="#33FFFF">
+                </div>
+            </div>
+            <div class="property-group">
+                <label for="prop-name">Name:</label>
+                <input type="text" id="prop-name" class="property-input" placeholder="Entity name">
+            </div>
+            <div class="property-group">
+                <button id="rotate-btn" class="toolbar-btn rotation-btn">↻ Rotate</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main content area -->
+    <main class="main-content">
+        <!-- Left Object List Panel -->
+        <aside class="object-list-panel" id="object-list-panel">
+            <div class="panel-header">
+                <h3>Objects & Rooms</h3>
+                <button id="toggle-list-panel" class="panel-toggle">×</button>
+            </div>
+            <div class="panel-content">
+                <div class="search-container">
+                    <input type="text" id="search-entities" placeholder="Search..." class="search-input">
+                </div>
+                <div class="entity-list" id="entity-list">
+                    <div class="empty-state">
+                        <p>No rooms or objects yet</p>
+                        <p>Click "Add Room" or "Add Object" to get started</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Canvas Container -->
+        <section class="canvas-container">
+            <div class="canvas" id="canvas">
+                <div class="canvas-message">
+                    <p>Drop rooms and objects here</p>
+                    <p>Use the toolbar to add new items</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right JSON Sidebar -->
+        <aside class="json-sidebar" id="json-sidebar">
+            <div class="sidebar-header">
+                <h3>JSON Data</h3>
+                <button id="toggle-json-sidebar" class="sidebar-toggle">×</button>
+            </div>
+            <div class="sidebar-content">
+                <pre class="json-display" id="json-display">{
+  "rooms": [],
+  "objects": []
+}</pre>
+            </div>
+        </aside>
+    </main>
+
+    <!-- JavaScript modules -->
+    <script src="scripts/utils.js"></script>
+    <script src="scripts/main.js"></script>
+    <script src="scripts/canvas.js"></script>
+    <script src="scripts/toolbar.js"></script>
+    <script src="scripts/sidebar.js"></script>
+    <script src="scripts/dragdrop.js"></script>
+    
+    <!-- Initialize application -->
+    <script>
+        // Initialize the application when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            window.app = new App();
+        });
+    </script>
+</body>
+</html>
