@@ -2,6 +2,8 @@
 
 A simple web application for organizing rooms and objects using drag-and-drop functionality with real-time JSON visualization.
 
+> Currently not in active developement, its enough of an MVP for me for now so I see no need to add additional features
+
 ## 🚀 Live Demo
 
 **[Try the application here: https://moryoskorot.github.io/FreeRoomPlanningBoard/](https://moryoskorot.github.io/FreeRoomPlanningBoard/)**
