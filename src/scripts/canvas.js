@@ -233,13 +233,17 @@ class PlanCanvas {
     const pan = this.mode === 'pan' || this.space || event.button === 1;
     this.viewport.focus({ preventScroll: true });
     if (entity && !pan) this.callbacks.select(entity);
+    const type = pan || !entity ? 'pan' : event.target.closest('.resize-handle') ? 'resize' : 'drag';
+    const contents = type === 'drag' ? this.model.contents(entity) : [];
     this.gesture = {
       pointer: event.pointerId,
       point,
       view: { ...this.view },
       moving: false,
-      type: pan || !entity ? 'pan' : event.target.closest('.resize-handle') ? 'resize' : 'drag',
+      type,
       entity: pan ? null : entity,
+      contents,
+      ignored: new Set([entity, ...contents]),
       clear: !pan && !entity
     };
     this.viewport.setPointerCapture(event.pointerId);
@@ -278,11 +282,15 @@ class PlanCanvas {
     } else {
       const x = entity.x + dx / view.scale;
       const y = entity.y + dy / view.scale;
-      const edges = snap ? this.snapEdges(entity, { x, y, width, height }) : {};
-      preview = {
+      const edges = snap ? this.snapEdges({ x, y, width, height }, gesture.ignored) : {};
+      const movement = this.model.movement(entity, {
         x: clamp(edges.x?.position ?? round(x), -GEOMETRY_LIMIT, GEOMETRY_LIMIT),
         y: clamp(edges.y?.position ?? round(y), -GEOMETRY_LIMIT, GEOMETRY_LIMIT)
-      };
+      }, gesture.contents);
+      preview = movement.position;
+      for (const object of gesture.contents) {
+        this.paintEntity(object, { x: object.x + movement.offsetX, y: object.y + movement.offsetY });
+      }
       this.paintGuides(edges);
     }
 
@@ -291,11 +299,11 @@ class PlanCanvas {
     this.callbacks.preview(entity, preview);
   }
 
-  snapEdges(entity, box) {
+  snapEdges(box, ignored) {
     const tolerance = Math.min(12, GUIDE_DISTANCE / this.view.scale);
     const result = {};
     for (const target of this.model.entities) {
-      if (target.id === entity.id) continue;
+      if (ignored.has(target)) continue;
       const size = dimensions(target);
       for (const [axis, length, cross, crossLength] of [
         ['x', 'width', 'y', 'height'], ['y', 'height', 'x', 'width']
@@ -342,9 +350,10 @@ class PlanCanvas {
 
   cancel() {
     if (!this.gesture) return false;
-    const { entity, view, type } = this.endGesture();
+    const { entity, view, type, contents } = this.endGesture();
     if (entity) {
       this.paintEntity(entity);
+      for (const object of contents) this.paintEntity(object);
       this.callbacks.preview(entity, {});
     }
     if (type === 'pan') {

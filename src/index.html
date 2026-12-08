@@ -49,9 +49,15 @@
           <button class="button snap-button" id="snap" aria-pressed="true" title="Toggle grid and edge snapping"><span data-icon="magnet"></span><span>Snap</span><i></i></button>
         </div>
       </div>
-      <div class="mobile-panels">
-        <button class="button" data-drawer="layers" aria-controls="layers"><span data-icon="layers"></span>Layers</button>
-        <button class="button" data-drawer="properties" aria-controls="properties"><span data-icon="sliders"></span>Properties</button>
+      <div class="editor-toolbar">
+        <div class="creation-tools" aria-label="Add to the plan">
+          <button class="button add-button" data-add="room" title="Add room (R)"><span data-icon="room"></span><span>Add room</span></button>
+          <button class="button add-button" id="add-object" aria-haspopup="dialog" aria-controls="object-dialog" title="Add object (O)"><span data-icon="object"></span><span>Add object</span><span class="picker-chevron" data-icon="chevron-down"></span></button>
+        </div>
+        <div class="mobile-panels">
+          <button class="button" data-drawer="layers" aria-controls="layers"><span data-icon="layers"></span>Layers</button>
+          <button class="button" data-drawer="properties" aria-controls="properties"><span data-icon="sliders"></span>Properties</button>
+        </div>
       </div>
       <div class="viewport" id="viewport" aria-label="Floor plan canvas" tabindex="0">
         <div class="world" id="world"></div>
@@ -64,9 +70,6 @@
         <div class="tool-group">
           <button class="icon-button" data-mode="select" data-icon="cursor" aria-label="Select" title="Select (V)" aria-pressed="true"></button>
           <button class="icon-button" data-mode="pan" data-icon="hand" aria-label="Pan" title="Pan (H or hold Space)" aria-pressed="false"></button>
-          <span class="tool-divider"></span>
-          <button class="button toolbar-add" data-add="room" title="Add room (R)"><span data-icon="room"></span><span>Room</span></button>
-          <button class="button toolbar-add" data-add="object" title="Add object (O)"><span data-icon="object"></span><span>Object</span></button>
         </div>
         <div class="zoom-group">
           <button class="icon-button" id="zoom-out" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
@@ -136,6 +139,11 @@
     </aside>
     <button class="drawer-backdrop" data-drawer="" aria-label="Close side panel" hidden></button>
   </main>
+
+  <dialog id="object-dialog" aria-labelledby="object-title">
+    <div class="dialog-heading"><h2 id="object-title">Add object</h2><form method="dialog"><button class="icon-button" data-icon="close" aria-label="Close"></button></form></div>
+    <div class="object-picker" id="object-picker"></div>
+  </dialog>
 
   <dialog id="data-dialog" aria-labelledby="data-title">
     <div class="dialog-heading"><h2 id="data-title">Board data</h2><form method="dialog"><button class="icon-button" data-icon="close" aria-label="Close"></button></form></div>

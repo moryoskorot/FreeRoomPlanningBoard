@@ -9,6 +9,7 @@ const ICONS = {
   search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
   code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/>',
   'arrow-right': '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   undo: '<path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 10h-2"/>',
   redo: '<path d="m15 14 5-5-5-5m5 5H10a5 5 0 0 0 0 10h2"/>',
   magnet: '<path d="M4 13V9a8 8 0 0 1 16 0v4h-5V9a3 3 0 0 0-6 0v4Zm0 0v4h5v-4m6 0v4h5v-4"/>',
@@ -41,6 +42,7 @@ class Roomboard {
     this.boardName = $('#board-name');
     this.fields = all('[data-property]');
     this.dataDialog = $('#data-dialog');
+    this.objectDialog = $('#object-dialog');
     this.mobile = matchMedia('(max-width: 960px)');
     this.model = new BoardModel(this.restore());
     this.canvas = new PlanCanvas(this.model, {
@@ -52,6 +54,7 @@ class Roomboard {
 
     for (const element of all('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
     this.createSwatches();
+    this.createObjectPicker();
     this.bindActions();
     this.setDrawer('');
     this.render();
@@ -85,6 +88,7 @@ class Roomboard {
 
   bindActions() {
     for (const button of all('[data-add]')) button.addEventListener('click', () => this.add(button.dataset.add));
+    $('#add-object').addEventListener('click', () => this.objectDialog.showModal());
     for (const button of all('[data-mode]')) button.addEventListener('click', () => this.mode(button.dataset.mode));
     for (const button of all('[data-drawer]')) button.addEventListener('click', () => this.setDrawer(button.dataset.drawer));
 
@@ -178,6 +182,37 @@ class Roomboard {
         if (entity?.type === 'object') this.change(entity, { color });
       });
       $('#swatches').append(button);
+    }
+  }
+
+  createObjectPicker() {
+    const picker = $('#object-picker');
+    for (const preset of OBJECT_PRESETS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'object-option';
+      button.autofocus = preset.shape === null;
+
+      const preview = document.createElement('span');
+      preview.className = 'preset-preview';
+      preview.dataset.shape = preset.shape ?? '';
+      preview.setAttribute('aria-hidden', 'true');
+      preview.style.setProperty('--object-color', preset.color);
+      const scale = Math.min(37 / preset.width, 29 / preset.height);
+      preview.style.setProperty('--detail-width', `${preset.width * scale}px`);
+      preview.style.setProperty('--detail-height', `${preset.height * scale}px`);
+      const art = document.createElement('span');
+      art.className = 'entity-detail';
+      preview.append(art);
+
+      const name = document.createElement('span');
+      name.textContent = preset.name;
+      button.append(preview, name);
+      button.addEventListener('click', () => {
+        this.objectDialog.close();
+        this.add('object', preset);
+      });
+      picker.append(button);
     }
   }
 
@@ -276,7 +311,7 @@ class Roomboard {
     }
     if (event.repeat) return;
     const actions = {
-      r: () => this.add('room'), o: () => this.add('object'), v: () => this.mode('select'),
+      r: () => this.add('room'), o: () => this.objectDialog.showModal(), v: () => this.mode('select'),
       h: () => this.mode('pan'), t: () => this.rotate(), f: () => this.canvas.fit(),
       escape: () => this.select(null), delete: () => this.remove(), backspace: () => this.remove()
     };
@@ -298,21 +333,20 @@ class Roomboard {
     this.save();
   }
 
-  add(type) {
+  add(type, preset) {
     const board = this.model.board;
     const group = board[type + 's'];
     const firstEntity = !board.rooms.length && !board.objects.length;
-    const room = this.model.selected?.type === 'room' ? this.model.selected : null;
-    const size = room && dimensions(room);
+    const room = type === 'object' && this.model.selected?.type === 'room' ? this.model.selected : null;
+    const { width, height } = preset ?? ROOM_SIZE;
     const center = this.canvas.visibleCenter();
     const stagger = (group.length % 5) * 12;
-    const selectedRoom = type === 'object' && room;
-    let x = selectedRoom ? room.x + Math.max(0, (size.width - 64) / 2) + stagger : center.x - (type === 'room' ? 100 : 32) + stagger;
-    let y = selectedRoom ? room.y + Math.max(0, (size.height - 48) / 2) + stagger : center.y - (type === 'room' ? 75 : 24) + stagger;
+    let x = center.x - width / 2 + stagger;
+    let y = center.y - height / 2 + stagger;
     if (type === 'room' && group.length) {
       const touching = group.filter(entity => {
         const size = dimensions(entity);
-        return x < entity.x + size.width && x + 200 > entity.x && y < entity.y + size.height && y + 150 > entity.y;
+        return x < entity.x + size.width && x + width > entity.x && y < entity.y + size.height && y + height > entity.y;
       });
       if (touching.length) x = group.reduce((right, entity) => Math.max(right, entity.x + dimensions(entity).width), x) + 20;
     }
@@ -320,8 +354,22 @@ class Roomboard {
     if (firstEntity) [x, y] = [0, 0];
     const grid = board.settings.snapToGrid ? board.settings.gridSize : 1;
     const position = value => clamp(Math.round(value / grid) * grid, -GEOMETRY_LIMIT, GEOMETRY_LIMIT);
+    let placement = { x: position(x), y: position(y) };
+    if (room) {
+      const size = dimensions(room);
+      const placeInside = (start, span, length) => {
+        const inset = (span - length) / 2;
+        const proposed = start + inset + clamp(stagger, 0, Math.max(0, inset));
+        const snapped = position(proposed);
+        const midpoint = snapped + length / 2;
+        return midpoint >= start && midpoint < start + span
+          ? snapped
+          : clamp(proposed, -GEOMETRY_LIMIT, GEOMETRY_LIMIT);
+      };
+      placement = { x: placeInside(room.x, size.width, width), y: placeInside(room.y, size.height, height), roomId: room.id };
+    }
     if (this.search.value) this.search.value = '';
-    const entity = this.model.insert(type, { x: position(x), y: position(y) });
+    const entity = this.model.insert(type, { ...preset, ...placement });
     this.mode('select');
     this.commit();
     if (firstEntity) this.canvas.fit();
@@ -466,7 +514,8 @@ class Roomboard {
     if (!entity) return;
     const object = entity.type === 'object';
     $('#selection-name').textContent = entity.name;
-    $('#selection-type').textContent = object ? 'Object' : 'Room';
+    const room = object && this.model.board.rooms.find(item => item.id === entity.roomId);
+    $('#selection-type').textContent = room ? `Object · ${room.name}` : object ? 'Object' : 'Room';
     $('#selection-icon').innerHTML = icon(entity.type);
     $('#selection-icon').classList.toggle('object-selection', object);
     $('#selection-icon').style.setProperty('--swatch', entity.color);

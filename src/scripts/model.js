@@ -2,8 +2,25 @@
 
 const BOARD_KEY = 'roomboard.board.v1';
 const COLORS = ['#77938F', '#B78C70', '#8399BB', '#A19ABB', '#C9AC78', '#B47D88'];
-const SHAPES = new Set(['sofa', 'rug', 'table', 'chair', 'plant', 'counter', 'dining', 'bed', 'wardrobe', 'shower', 'vanity', 'toilet']);
 const GEOMETRY_LIMIT = 1000000;
+const ROOM_SIZE = { width: 200, height: 150 };
+const OBJECT_PRESETS = [
+  [null, 'Square', 60, 60, COLORS[0]],
+  ['sofa', 'Sofa', 160, 67, '#77938F'],
+  ['chair', 'Armchair', 48, 49, '#B78C70'],
+  ['computer-chair', 'Computer chair', 50, 54, '#8399BB'],
+  ['table', 'Coffee Table', 95, 45, '#B78C70'],
+  ['rug', 'Area Rug', 191, 98, '#657E81'],
+  ['plant', 'Plant', 32, 32, '#89A995'],
+  ['counter', 'Kitchen Counter', 177, 45, '#B5A58B'],
+  ['dining', 'Dining Table', 110, 66, '#B78C70'],
+  ['bed', 'Queen Bed', 119, 118, '#8399BB'],
+  ['wardrobe', 'Wardrobe', 74, 52, '#A49A8E'],
+  ['shower', 'Shower', 69, 113, '#7B9B9C'],
+  ['vanity', 'Vanity', 68, 38, '#A5AEB3'],
+  ['toilet', 'Toilet', 39, 45, '#A5AEB3']
+].map(([shape, name, width, height, color]) => ({ shape, name, width, height, color }));
+const SHAPES = new Map(OBJECT_PRESETS.map(preset => [preset.shape, preset]));
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -30,6 +47,19 @@ function originalSize(entity, size) {
   return dimensions({ ...size, rotation: entity.rotation });
 }
 
+function roomAt(rooms, object, preferredId) {
+  const size = dimensions(object);
+  const x = object.x + size.width / 2;
+  const y = object.y + size.height / 2;
+  const containsCenter = room => {
+    const bounds = dimensions(room);
+    return x >= room.x && x < room.x + bounds.width && y >= room.y && y < room.y + bounds.height;
+  };
+  const preferred = rooms.find(room => room.id === preferredId);
+  if (preferred && containsCenter(preferred)) return preferred.id;
+  return rooms.findLast(containsCenter)?.id ?? null;
+}
+
 function blankBoard() {
   return {
     name: 'Untitled plan',
@@ -51,21 +81,13 @@ function exampleBoard() {
     ['bathroom', 'Bathroom', 324, 234, 222, 192]
   ].map(([id, name, x, y, width, height]) => ({ id, type: 'room', name, x, y, width, height, rotation: 0, color: '#FFFFFF' }));
   board.objects = [
-    ['rug', 'Area Rug', 57, 108, 191, 98, '#657E81'],
-    ['sofa', 'Sofa', 49, 54, 160, 67, '#77938F'],
-    ['chair', 'Armchair', 243, 67, 48, 49, '#B78C70'],
-    ['table', 'Coffee Table', 104, 133, 95, 45, '#B78C70'],
-    ['plant', 'Plant', 27, 179, 32, 32, '#89A995'],
-    ['counter', 'Kitchen Counter', 346, 51, 177, 45, '#B5A58B'],
-    ['dining', 'Dining Table', 380, 128, 110, 66, '#B78C70'],
-    ['bed', 'Queen Bed', 60, 284, 119, 118, '#8399BB'],
-    ['wardrobe', 'Wardrobe', 215, 286, 74, 52, '#A49A8E'],
-    ['shower', 'Shower', 454, 285, 69, 113, '#7B9B9C'],
-    ['vanity', 'Vanity', 346, 284, 68, 38, '#A5AEB3'],
-    ['toilet', 'Toilet', 357, 351, 39, 45, '#A5AEB3']
-  ].map(([shape, name, x, y, width, height, color]) => ({
-    id: shape, type: 'object', name, x, y, width, height, color, shape, rotation: 0
-  }));
+    ['rug', 57, 108], ['sofa', 49, 54], ['chair', 243, 67], ['table', 104, 133],
+    ['plant', 27, 179], ['counter', 346, 51], ['dining', 380, 128], ['bed', 60, 284],
+    ['wardrobe', 215, 286], ['shower', 454, 285], ['vanity', 346, 284], ['toilet', 357, 351]
+  ].map(([shape, x, y]) => {
+    const object = { ...SHAPES.get(shape), id: shape, type: 'object', x, y, rotation: 0 };
+    return { ...object, roomId: roomAt(board.rooms, object) };
+  });
   board.selection = { selectedId: 'living', selectedType: 'room' };
   board.counters = { rooms: board.rooms.length, objects: board.objects.length };
   return board;
@@ -96,7 +118,12 @@ function decodeBoard(data) {
       if (rotation === null || rotation % 90) throw new Error(`Invalid rotation for “${entity.name}”.`);
       entity.rotation = (rotation % 360 + 360) % 360;
       entity.color = type === 'room' ? '#FFFFFF' : normalizeColor(entry.color) || COLORS[0];
-      if (type === 'object' && SHAPES.has(entry.shape)) entity.shape = entry.shape;
+      if (type === 'object') {
+        if (SHAPES.has(entry.shape)) entity.shape = entry.shape;
+        entity.roomId = entry.roomId === null || board.rooms.some(room => room.id === entry.roomId)
+          ? entry.roomId
+          : roomAt(board.rooms, entity);
+      }
       for (const property of ['created', 'modified']) {
         if (typeof entry[property] === 'string') entity[property] = entry[property];
       }
@@ -158,10 +185,43 @@ class BoardModel {
     this.board = board;
   }
 
+  contents(entity) {
+    return entity?.type === 'room' ? this.board.objects.filter(object => object.roomId === entity.id) : [];
+  }
+
+  movement(entity, position, contents = this.contents(entity)) {
+    const x = position.x ?? entity.x;
+    const y = position.y ?? entity.y;
+    const dx = x - entity.x;
+    const dy = y - entity.y;
+    let offsetX = dx;
+    let offsetY = dy;
+    for (const object of contents) {
+      offsetX = clamp(offsetX, -GEOMETRY_LIMIT - object.x, GEOMETRY_LIMIT - object.x);
+      offsetY = clamp(offsetY, -GEOMETRY_LIMIT - object.y, GEOMETRY_LIMIT - object.y);
+    }
+    return {
+      position: { x: dx === offsetX ? x : entity.x + offsetX, y: dy === offsetY ? y : entity.y + offsetY },
+      offsetX,
+      offsetY
+    };
+  }
+
   update(entity, changes) {
-    if (Object.entries(changes).every(([key, value]) => entity[key] === value)) return false;
+    const moving = Object.hasOwn(changes, 'x') || Object.hasOwn(changes, 'y');
+    const contents = moving ? this.contents(entity) : [];
+    const movement = moving ? this.movement(entity, changes, contents) : null;
+    const next = { ...changes, ...movement?.position };
+    if (Object.entries(next).every(([key, value]) => entity[key] === value)) return false;
     this.checkpoint();
-    Object.assign(entity, changes, { modified: new Date().toISOString() });
+    const modified = new Date().toISOString();
+    Object.assign(entity, next, { modified });
+    if (entity.type === 'object' && moving) entity.roomId = roomAt(this.board.rooms, entity, entity.roomId);
+    for (const object of contents) {
+      object.x += movement.offsetX;
+      object.y += movement.offsetY;
+      object.modified = modified;
+    }
     return true;
   }
 
@@ -172,18 +232,19 @@ class BoardModel {
     const stamp = new Date().toISOString();
     const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const entity = {
-      width: type === 'room' ? 200 : 64,
-      height: type === 'room' ? 150 : 48,
+      ...(type === 'room' ? ROOM_SIZE : OBJECT_PRESETS[0]),
       color: type === 'room' ? '#FFFFFF' : COLORS[(count - 1) % COLORS.length],
       rotation: 0,
+      name: type === 'room' ? `Room ${count}` : `Object ${count}`,
       ...source,
       ...properties,
       id: `${type}-${id}`,
       type,
-      name: (source ? `${source.name.slice(0, 75)} copy` : `${type === 'room' ? 'Room' : 'Object'} ${count}`),
       created: stamp,
       modified: stamp
     };
+    if (source) entity.name = `${source.name.slice(0, 75)} copy`;
+    if (type === 'object') entity.roomId = roomAt(this.board.rooms, entity, properties.roomId);
     this.board[group].push(entity);
     this.select(entity);
     return entity;
@@ -191,6 +252,7 @@ class BoardModel {
 
   remove(entity) {
     this.checkpoint();
+    for (const object of this.contents(entity)) object.roomId = null;
     const group = this.board[entity.type + 's'];
     group.splice(group.indexOf(entity), 1);
     this.select(null);
