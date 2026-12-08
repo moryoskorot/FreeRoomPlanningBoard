@@ -1,123 +1,171 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Free Room Planning Board</title>
-    <link rel="stylesheet" href="styles/main.css">
-    <link rel="stylesheet" href="styles/toolbar.css">
-    <link rel="stylesheet" href="styles/canvas.css">
-    <link rel="stylesheet" href="styles/sidebar.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15191e">
+  <meta name="description" content="A free, browser-based floor plan editor for arranging rooms and furniture.">
+  <title>Roomboard · Free Room Planning Board</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23332926'/%3E%3Cpath d='M8 8h16v16H8zm0 7h7v9m0-9h4V8m0 7h5' fill='none' stroke='%23efac8f' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/canvas.css">
 </head>
 <body>
-    <!-- Fixed Toolbar at top -->
-    <header class="toolbar" id="toolbar">
-        <div class="toolbar-section toolbar-actions">
-            <button id="add-room-btn" class="toolbar-btn">Add Room</button>
-            <button id="add-object-btn" class="toolbar-btn">Add Object</button>
+  <header class="app-header">
+    <div class="brand"><span class="brand-mark" data-icon="plan"></span><span>Roomboard</span></div>
+    <div class="project">
+      <input id="board-name" aria-label="Board name" maxlength="80" autocomplete="off" spellcheck="false">
+      <span data-icon="edit"></span>
+    </div>
+    <div class="header-actions">
+      <span class="save-status" id="save-status" role="status"><i></i><span>Saved locally</span></span>
+      <button class="button subtle" id="import"><span data-icon="upload"></span><span>Import</span></button>
+      <button class="button primary" id="export"><span data-icon="download"></span><span>Export</span></button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="layers panel" id="layers" aria-labelledby="layers-title">
+      <div class="panel-heading">
+        <div><span data-icon="layers"></span><h2 id="layers-title">Layers</h2></div>
+        <button class="icon-button drawer-close" data-drawer="" aria-label="Close layers" data-icon="close"></button>
+      </div>
+      <label class="layer-search"><span data-icon="search"></span><input id="search" type="search" aria-label="Search layers" placeholder="Search layers" autocomplete="off"></label>
+      <nav class="layer-list" id="layer-list" aria-label="Board layers"></nav>
+      <div class="panel-footer">
+        <button class="button panel-link" id="data-button"><span data-icon="code"></span>Board data<span class="trailing" data-icon="arrow-right"></span></button>
+      </div>
+    </aside>
+
+    <section class="editor" aria-labelledby="editor-title">
+      <div class="editor-heading">
+        <div class="editor-title"><h1 id="editor-title">Floor plan</h1><p id="board-count"></p></div>
+        <div class="editor-controls">
+          <div class="segmented">
+            <button class="icon-button" id="undo" data-icon="undo" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"></button>
+            <button class="icon-button" id="redo" data-icon="redo" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"></button>
+          </div>
+          <button class="button snap-button" id="snap" aria-pressed="true" title="Toggle grid and edge snapping"><span data-icon="magnet"></span><span>Snap</span><i></i></button>
         </div>
-        
-        <div class="toolbar-separator">|</div>
-        
-        <div class="toolbar-section toolbar-properties" id="property-panel">
-            <div class="property-group">
-                <label for="prop-x">X:</label>
-                <input type="number" id="prop-x" class="property-input" min="0" step="10">
-            </div>
-            <div class="property-group">
-                <label for="prop-y">Y:</label>
-                <input type="number" id="prop-y" class="property-input" min="0" step="10">
-            </div>
-            <div class="property-group">
-                <label for="prop-width">W:</label>
-                <input type="number" id="prop-width" class="property-input" min="10" step="10">
-            </div>
-            <div class="property-group">
-                <label for="prop-height">H:</label>
-                <input type="number" id="prop-height" class="property-input" min="10" step="10">
-            </div>
-            <div class="property-group">
-                <label for="prop-color">Color:</label>
-                <div class="color-input-group">
-                    <input type="color" id="prop-color-picker" class="color-picker">
-                    <input type="text" id="prop-color" class="property-input color-hex" placeholder="#33FFFF">
-                </div>
-            </div>
-            <div class="property-group">
-                <label for="prop-name">Name:</label>
-                <input type="text" id="prop-name" class="property-input" placeholder="Entity name">
-            </div>
-            <div class="property-group">
-                <button id="rotate-btn" class="toolbar-btn rotation-btn">↻ Rotate</button>
-            </div>
+      </div>
+      <div class="mobile-panels">
+        <button class="button" data-drawer="layers" aria-controls="layers"><span data-icon="layers"></span>Layers</button>
+        <button class="button" data-drawer="properties" aria-controls="properties"><span data-icon="sliders"></span>Properties</button>
+      </div>
+      <div class="viewport" id="viewport" aria-label="Floor plan canvas" tabindex="0">
+        <div class="world" id="world"></div>
+        <div class="empty-board" id="empty-board" hidden>
+          <span data-icon="plan"></span><h2>Start with a room</h2><p>Add a room or load an example plan.</p>
+          <div><button class="button primary" data-add="room">Add room</button><button class="button" id="empty-example">Load example</button></div>
         </div>
-    </header>
+      </div>
+      <div class="canvas-tools" aria-label="Canvas tools">
+        <div class="tool-group">
+          <button class="icon-button" data-mode="select" data-icon="cursor" aria-label="Select" title="Select (V)" aria-pressed="true"></button>
+          <button class="icon-button" data-mode="pan" data-icon="hand" aria-label="Pan" title="Pan (H or hold Space)" aria-pressed="false"></button>
+          <span class="tool-divider"></span>
+          <button class="button toolbar-add" data-add="room" title="Add room (R)"><span data-icon="room"></span><span>Room</span></button>
+          <button class="button toolbar-add" data-add="object" title="Add object (O)"><span data-icon="object"></span><span>Object</span></button>
+        </div>
+        <div class="zoom-group">
+          <button class="icon-button" id="zoom-out" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+          <button class="button zoom-value" id="zoom-value" title="Reset to 100%"></button>
+          <button class="icon-button" id="zoom-in" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
+          <span class="tool-divider"></span>
+          <button class="icon-button" id="fit" data-icon="fit" aria-label="Fit plan" title="Fit plan (F)"></button>
+        </div>
+      </div>
+      <footer class="canvas-footer">
+        <span><span data-icon="grid"></span><span id="grid-label"></span></span>
+        <button class="button" id="help-button"><span data-icon="keyboard"></span>Shortcuts</button>
+      </footer>
+    </section>
 
-    <!-- Main content area -->
-    <main class="main-content">
-        <!-- Left Object List Panel -->
-        <aside class="object-list-panel" id="object-list-panel">
-            <div class="panel-header">
-                <h3>Objects & Rooms</h3>
-                <button id="toggle-list-panel" class="panel-toggle">×</button>
+    <aside class="inspector panel" id="properties" aria-labelledby="properties-title">
+      <div class="panel-heading">
+        <div><span data-icon="sliders"></span><h2 id="properties-title">Properties</h2></div>
+        <button class="icon-button drawer-close" data-drawer="" aria-label="Close properties" data-icon="close"></button>
+      </div>
+      <div class="inspector-empty" id="inspector-empty"><span data-icon="cursor"></span><p>Select a room or object to edit its properties.</p></div>
+      <div id="inspector-fields" class="inspector-content" hidden>
+        <div class="selection-heading">
+          <span class="selection-icon" id="selection-icon"></span>
+          <div><h3 id="selection-name"></h3><p id="selection-type"></p></div>
+        </div>
+        <form id="properties-form" novalidate>
+          <section class="inspector-section">
+            <label class="form-label" for="prop-name">Name</label>
+            <input id="prop-name" data-property="name" type="text" maxlength="80">
+          </section>
+          <section class="inspector-section">
+            <h4>Position</h4>
+            <div class="fields-row">
+              <label class="number-field"><span>X</span><input data-property="x" aria-label="X position" type="number" step="any"></label>
+              <label class="number-field"><span>Y</span><input data-property="y" aria-label="Y position" type="number" step="any"></label>
             </div>
-            <div class="panel-content">
-                <div class="search-container">
-                    <input type="text" id="search-entities" placeholder="Search..." class="search-input">
-                </div>
-                <div class="entity-list" id="entity-list">
-                    <div class="empty-state">
-                        <p>No rooms or objects yet</p>
-                        <p>Click "Add Room" or "Add Object" to get started</p>
-                    </div>
-                </div>
+          </section>
+          <section class="inspector-section">
+            <h4>Dimensions</h4>
+            <div class="fields-row">
+              <label class="number-field"><span>W</span><input data-property="width" aria-label="Width" type="number" min="0.01" step="any"></label>
+              <label class="number-field"><span>H</span><input data-property="height" aria-label="Height" type="number" min="0.01" step="any"></label>
             </div>
-        </aside>
+          </section>
+          <section class="inspector-section">
+            <h4>Rotation</h4>
+            <div class="fields-row rotation-row">
+              <output id="rotation-value"></output>
+              <button type="button" class="button rotate-button" id="rotate" aria-label="Rotate 90° clockwise" title="Rotate clockwise (T)"><span data-icon="rotate"></span>90°</button>
+            </div>
+          </section>
+          <section class="inspector-section color-section" id="color-section" hidden>
+            <h4>Color</h4>
+            <div class="fields-row color-row">
+              <input id="color-picker" type="color" aria-label="Choose object color">
+              <input data-property="color" type="text" aria-label="Hex color" maxlength="7" spellcheck="false">
+            </div>
+            <div class="swatches" id="swatches" aria-label="Color palette"></div>
+          </section>
+        </form>
+        <div class="entity-actions">
+          <button class="button" id="duplicate" title="Duplicate (Ctrl/⌘ D)"><span data-icon="copy"></span>Duplicate</button>
+          <button class="button remove-button" id="remove" title="Delete selected item"><span data-icon="trash"></span>Delete</button>
+        </div>
+      </div>
+    </aside>
+    <button class="drawer-backdrop" data-drawer="" aria-label="Close side panel" hidden></button>
+  </main>
 
-        <!-- Canvas Container -->
-        <section class="canvas-container">
-            <div class="canvas" id="canvas">
-                <div class="canvas-message">
-                    <p>Drop rooms and objects here</p>
-                    <p>Use the toolbar to add new items</p>
-                </div>
-            </div>
-        </section>
+  <dialog id="data-dialog" aria-labelledby="data-title">
+    <div class="dialog-heading"><h2 id="data-title">Board data</h2><form method="dialog"><button class="icon-button" data-icon="close" aria-label="Close"></button></form></div>
+    <pre id="json-view" tabindex="0" aria-label="Board JSON"></pre>
+    <div class="dialog-actions">
+      <button class="button" id="new-board"><span data-icon="plus"></span>New blank board</button>
+      <button class="button" id="load-example"><span data-icon="plan"></span>Load example</button>
+    </div>
+  </dialog>
 
-        <!-- Right JSON Sidebar -->
-        <aside class="json-sidebar" id="json-sidebar">
-            <div class="sidebar-header">
-                <h3>JSON Data</h3>
-                <button id="toggle-json-sidebar" class="sidebar-toggle">×</button>
-            </div>
-            <div class="sidebar-content">
-                <pre class="json-display" id="json-display">{
-  "rooms": [],
-  "objects": []
-}</pre>
-                <div class="json-actions">
-                    <button id="export-json-btn" class="json-action-btn">Export JSON</button>
-                    <button id="import-json-btn" class="json-action-btn">Import JSON</button>
-                    <input type="file" id="import-file-input" accept=".json" style="display: none;">
-                </div>
-            </div>
-        </aside>
-    </main>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-heading"><h2 id="help-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-button" data-icon="close" aria-label="Close"></button></form></div>
+    <dl class="shortcut-list">
+      <div><dt>Add room / object</dt><dd><kbd>R</kbd> <kbd>O</kbd></dd></div>
+      <div><dt>Select / pan tool</dt><dd><kbd>V</kbd> <kbd>H</kbd></dd></div>
+      <div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div>
+      <div><dt>Fit plan</dt><dd><kbd>F</kbd></dd></div>
+      <div><dt>Move selection</dt><dd>Arrow keys</dd></div>
+      <div><dt>Move by one unit</dt><dd><kbd>Shift</kbd> + arrow keys</dd></div>
+      <div><dt>Rotate selection</dt><dd><kbd>T</kbd></dd></div>
+      <div><dt>Duplicate selection</dt><dd><kbd>Ctrl/⌘</kbd> + <kbd>D</kbd></dd></div>
+      <div><dt>Delete selection</dt><dd><kbd>Delete</kbd></dd></div>
+      <div><dt>Undo / redo</dt><dd><kbd>Ctrl/⌘</kbd> + <kbd>Z</kbd> / <kbd>Shift</kbd> + <kbd>Z</kbd></dd></div>
+      <div><dt>Cancel drag or clear selection</dt><dd><kbd>Esc</kbd></dd></div>
+    </dl>
+  </dialog>
 
-    <!-- JavaScript modules -->
-    <script src="scripts/utils.js"></script>
-    <script src="scripts/main.js"></script>
-    <script src="scripts/canvas.js"></script>
-    <script src="scripts/toolbar.js"></script>
-    <script src="scripts/sidebar.js"></script>
-    <script src="scripts/dragdrop.js"></script>
-    
-    <!-- Initialize application -->
-    <script>
-        // Initialize the application when DOM is loaded
-        document.addEventListener('DOMContentLoaded', () => {
-            window.app = new App();
-        });
-    </script>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="scripts/model.js" defer></script>
+  <script src="scripts/canvas.js" defer></script>
+  <script src="scripts/main.js" defer></script>
 </body>
 </html>

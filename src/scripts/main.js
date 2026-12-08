@@ -1,645 +1,547 @@
-/**
- * Main application class and state management
- * Free Room Planning Board - Core Application
- */
+'use strict';
 
-/**
- * Entity base class for rooms and objects
- */
-class Entity {
-  constructor(type, id, name, x, y, width, height, color = null, rotation = 0) {
-    this.type = type;
-    this.id = id;
-    this.name = name;
-    this.x = x;
-    this.y = y;
-    this.width = width;
-    this.height = height;
-    this.color = color;
-    this.rotation = rotation; // 0, 90, 180, 270
-    this.created = new Date().toISOString();
-    this.modified = new Date().toISOString();
-  }
+const ICONS = {
+  plan: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 11h8v10m0-10h4V3m0 8h6m-6 10v-4h6"/>',
+  edit: '<path d="m14 6 4 4M5 19l4-.8L20 7a2.8 2.8 0 0 0-4-4L5 14z"/>',
+  upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  download: '<path d="M12 4v12m-4-4 4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5zm9 9-9 5-9-5m18 4-9 5-9-5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/>',
+  'arrow-right': '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  undo: '<path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 10h-2"/>',
+  redo: '<path d="m15 14 5-5-5-5m5 5H10a5 5 0 0 0 0 10h2"/>',
+  magnet: '<path d="M4 13V9a8 8 0 0 1 16 0v4h-5V9a3 3 0 0 0-6 0v4Zm0 0v4h5v-4m6 0v4h5v-4"/>',
+  sliders: '<path d="M6 3v6m0 4v8m6-18v11m0 4v3m6-18v2m0 4v12M3 9h6m0 9h6m0-13h6"/>',
+  cursor: '<path d="m5 3 14 11-7 1.1L9 21z"/>',
+  hand: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-14 3l-2.5-4a1.5 1.5 0 0 1 2.5-1.5z"/>',
+  room: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 11h7v9"/>',
+  object: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M5 12h14m-7-7v14"/>',
+  fit: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>',
+  grid: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M12 4v16M4 12h16"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  rotate: '<path d="M3 12a9 9 0 1 1 3 6.7M3 6v6h6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>',
+  trash: '<path d="M3 6h18M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>'
+};
+const $ = selector => document.querySelector(selector);
+const all = selector => [...document.querySelectorAll(selector)];
 
-  /**
-   * Update entity properties
-   * @param {object} properties - Properties to update
-   */
-  update(properties) {
-    Object.assign(this, properties);
-    this.modified = new Date().toISOString();
-  }
-
-  /**
-   * Get entity as JSON object
-   * @returns {object} Entity data
-   */
-  toJSON() {
-    return {
-      id: this.id,
-      type: this.type,
-      name: this.name,
-      x: this.x,
-      y: this.y,
-      width: this.width,
-      height: this.height,
-      color: this.color,
-      rotation: this.rotation,
-      created: this.created,
-      modified: this.modified
-    };
-  }
-
-  /**
-   * Get display dimensions based on rotation
-   * @returns {object} Display width and height
-   */
-  getDisplayDimensions() {
-    return Utils.getRotatedDimensions(this.width, this.height, this.rotation);
-  }
-
-  /**
-   * Get entity bounds for collision detection
-   * @returns {object} Bounds object {x, y, width, height}
-   */
-  getBounds() {
-    const dimensions = this.getDisplayDimensions();
-    return {
-      x: this.x,
-      y: this.y,
-      width: dimensions.width,
-      height: dimensions.height
-    };
-  }
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
 }
 
-/**
- * Room entity class
- */
-class Room extends Entity {
-  constructor(id, name, x, y, width, height, rotation = 0) {
-    super('room', id, name, x, y, width, height, '#FFFFFF', rotation);
-  }
-}
-
-/**
- * Object entity class
- */
-class ObjectEntity extends Entity {
-  constructor(id, name, x, y, width, height, color, rotation = 0) {
-    super('object', id, name, x, y, width, height, color, rotation);
-  }
-}
-
-/**
- * Application State Manager
- * Handles all application data and state changes
- */
-class AppState {
+class Roomboard {
   constructor() {
-    this.rooms = [];
-    this.objects = [];
-    this.selectedId = null;
-    this.selectedType = null;
-    this.roomCounter = 0;
-    this.objectCounter = 0;
-    this.gridSize = 10;
-    this.snapToGrid = true;
-    this.events = Utils.createEventDispatcher();
-    
-    // Application settings
-    this.settings = {
-      canvasWidth: 800,
-      canvasHeight: 600,
-      defaultRoomWidth: 200,
-      defaultRoomHeight: 150,
-      defaultObjectWidth: 50,
-      defaultObjectHeight: 50,
-      snapTolerance: 5
-    };
+    this.search = $('#search');
+    this.layerList = $('#layer-list');
+    this.boardName = $('#board-name');
+    this.fields = all('[data-property]');
+    this.dataDialog = $('#data-dialog');
+    this.mobile = matchMedia('(max-width: 960px)');
+    this.model = new BoardModel(this.restore());
+    this.canvas = new PlanCanvas(this.model, {
+      select: entity => this.select(entity),
+      zoom: (scale, minimum) => this.updateZoom(scale, minimum),
+      preview: (entity, preview) => this.renderValues(entity, preview),
+      commit: (entity, changes) => this.change(entity, changes)
+    });
+
+    for (const element of all('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
+    this.createSwatches();
+    this.bindActions();
+    this.setDrawer('');
+    this.render();
+    this.canvas.fit();
   }
 
-  /**
-   * Add event listener
-   * @param {string} event - Event name
-   * @param {function} callback - Callback function
-   */
-  on(event, callback) {
-    this.events.on(event, callback);
-  }
-
-  /**
-   * Remove event listener
-   * @param {string} event - Event name
-   * @param {function} callback - Callback function
-   */
-  off(event, callback) {
-    this.events.off(event, callback);
-  }
-
-  /**
-   * Emit event
-   * @param {string} event - Event name
-   * @param {any} data - Event data
-   */
-  emit(event, data) {
-    this.events.emit(event, data);
-  }
-
-  /**
-   * Add a new room
-   * @param {object} properties - Room properties (optional)
-   * @returns {Room} Created room
-   */
-  addRoom(properties = {}) {
-    const id = Utils.generateId('room');
-    const name = properties.name || Utils.generateEntityName('room', this.roomCounter);
-    const x = this.snapToGrid ? 
-      Utils.snapToGrid(properties.x ?? 50, this.gridSize) : 
-      (properties.x ?? 50);
-    const y = this.snapToGrid ? 
-      Utils.snapToGrid(properties.y ?? 50, this.gridSize) : 
-      (properties.y ?? 50);
-    const width = properties.width ?? this.settings.defaultRoomWidth;
-    const height = properties.height ?? this.settings.defaultRoomHeight;
-    const rotation = properties.rotation ?? 0;
-
-    const room = new Room(id, name, x, y, width, height, rotation);
-    this.rooms.push(room);
-    this.roomCounter++;
-
-    this.emit('entity-created', { entity: room, type: 'room' });
-    this.emit('state-changed', this.getState());
-    
-    return room;
-  }
-
-  /**
-   * Add a new object
-   * @param {object} properties - Object properties (optional)
-   * @returns {ObjectEntity} Created object
-   */
-  addObject(properties = {}) {
-    const id = Utils.generateId('object');
-    const name = properties.name || Utils.generateEntityName('object', this.objectCounter);
-    const x = this.snapToGrid ? 
-      Utils.snapToGrid(properties.x ?? 100, this.gridSize) : 
-      (properties.x ?? 100);
-    const y = this.snapToGrid ? 
-      Utils.snapToGrid(properties.y ?? 100, this.gridSize) : 
-      (properties.y ?? 100);
-    const width = properties.width ?? this.settings.defaultObjectWidth;
-    const height = properties.height ?? this.settings.defaultObjectHeight;
-    const color = properties.color ?? Utils.getRandomColor();
-    const rotation = properties.rotation ?? 0;
-
-    const object = new ObjectEntity(id, name, x, y, width, height, color, rotation);
-    this.objects.push(object);
-    this.objectCounter++;
-
-    this.emit('entity-created', { entity: object, type: 'object' });
-    this.emit('state-changed', this.getState());
-    
-    return object;
-  }
-
-  /**
-   * Get entity by ID
-   * @param {string} id - Entity ID
-   * @returns {Entity|null} Found entity or null
-   */
-  getEntity(id) {
-    const room = this.rooms.find(r => r.id === id);
-    if (room) return room;
-    
-    const object = this.objects.find(o => o.id === id);
-    if (object) return object;
-    
-    return null;
-  }
-
-  /**
-   * Update entity properties
-   * @param {string} id - Entity ID
-   * @param {object} properties - Properties to update
-   * @param {boolean} isDragOperation - Whether this is from a drag operation
-   * @returns {boolean} Success status
-   */
-  updateEntity(id, properties, isDragOperation = false) {
-    const entity = this.getEntity(id);
-    if (!entity) return false;
-
-    // Apply grid snapping only during drag operations, not manual input
-    if (this.snapToGrid && isDragOperation) {
-      if (properties.hasOwnProperty('x')) {
-        properties.x = Utils.snapToGrid(properties.x, this.gridSize);
-      }
-      if (properties.hasOwnProperty('y')) {
-        properties.y = Utils.snapToGrid(properties.y, this.gridSize);
-      }
-    }
-
-    entity.update(properties);
-
-    this.emit('entity-updated', { entity, properties });
-    this.emit('state-changed', this.getState());
-    
-    return true;
-  }
-
-  /**
-   * Delete entity by ID
-   * @param {string} id - Entity ID
-   * @returns {boolean} Success status
-   */
-  deleteEntity(id) {
-    const roomIndex = this.rooms.findIndex(r => r.id === id);
-    if (roomIndex !== -1) {
-      const room = this.rooms[roomIndex];
-      this.rooms.splice(roomIndex, 1);
-      
-      if (this.selectedId === id) {
-        this.clearSelection();
-      }
-      
-      this.emit('entity-deleted', { entity: room, type: 'room' });
-      this.emit('state-changed', this.getState());
-      return true;
-    }
-
-    const objectIndex = this.objects.findIndex(o => o.id === id);
-    if (objectIndex !== -1) {
-      const object = this.objects[objectIndex];
-      this.objects.splice(objectIndex, 1);
-      
-      if (this.selectedId === id) {
-        this.clearSelection();
-      }
-      
-      this.emit('entity-deleted', { entity: object, type: 'object' });
-      this.emit('state-changed', this.getState());
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
-   * Select an entity
-   * @param {string} id - Entity ID
-   * @param {string} type - Entity type ('room' or 'object')
-   */
-  selectEntity(id, type) {
-    const entity = this.getEntity(id);
-    if (!entity) return;
-
-    this.selectedId = id;
-    this.selectedType = type;
-
-    this.emit('entity-selected', { entity, id, type });
-  }
-
-  /**
-   * Clear current selection
-   */
-  clearSelection() {
-    const previousId = this.selectedId;
-    const previousType = this.selectedType;
-    
-    this.selectedId = null;
-    this.selectedType = null;
-
-    this.emit('selection-cleared', { previousId, previousType });
-  }
-
-  /**
-   * Get currently selected entity
-   * @returns {Entity|null} Selected entity or null
-   */
-  getSelectedEntity() {
-    return this.selectedId ? this.getEntity(this.selectedId) : null;
-  }
-
-  /**
-   * Rotate entity by 90 degrees
-   * @param {string} id - Entity ID
-   * @returns {boolean} Success status
-   */
-  rotateEntity(id) {
-    const entity = this.getEntity(id);
-    if (!entity) return false;
-
-    const newRotation = (entity.rotation + 90) % 360;
-    
-    // For 90-degree rotations, swap width and height
-    if (newRotation === 90 || newRotation === 270) {
-      // Swap dimensions
-      const newWidth = entity.height;
-      const newHeight = entity.width;
-      
-      entity.update({
-        width: newWidth,
-        height: newHeight,
-        rotation: newRotation
-      });
-    } else {
-      entity.update({ rotation: newRotation });
-    }
-
-    this.emit('entity-rotated', { entity, rotation: newRotation });
-    this.emit('state-changed', this.getState());
-    
-    return true;
-  }
-
-  /**
-   * Get all entities (rooms and objects combined)
-   * @returns {Array} All entities
-   */
-  getAllEntities() {
-    return [...this.rooms, ...this.objects];
-  }
-
-  /**
-   * Get application state as JSON
-   * @returns {object} Application state
-   */
-  getState() {
-    return {
-      rooms: this.rooms.map(room => room.toJSON()),
-      objects: this.objects.map(object => object.toJSON()),
-      settings: {
-        gridSize: this.gridSize,
-        snapToGrid: this.snapToGrid,
-        ...this.settings
-      },
-      selection: {
-        selectedId: this.selectedId,
-        selectedType: this.selectedType
-      },
-      counters: {
-        rooms: this.roomCounter,
-        objects: this.objectCounter
-      }
-    };
-  }
-
-  /**
-   * Load state from JSON
-   * @param {object} state - State to load
-   */
-  loadState(state) {
-    // Clear current state
-    this.rooms = [];
-    this.objects = [];
-    this.clearSelection();
-
-    // Load rooms
-    if (state.rooms) {
-      state.rooms.forEach(roomData => {
-        const room = new Room(
-          roomData.id,
-          roomData.name,
-          roomData.x,
-          roomData.y,
-          roomData.width,
-          roomData.height,
-          roomData.rotation || 0
-        );
-        room.created = roomData.created;
-        room.modified = roomData.modified;
-        this.rooms.push(room);
-      });
-    }
-
-    // Load objects
-    if (state.objects) {
-      state.objects.forEach(objectData => {
-        const object = new ObjectEntity(
-          objectData.id,
-          objectData.name,
-          objectData.x,
-          objectData.y,
-          objectData.width,
-          objectData.height,
-          objectData.color,
-          objectData.rotation || 0
-        );
-        object.created = objectData.created;
-        object.modified = objectData.modified;
-        this.objects.push(object);
-      });
-    }
-
-    // Load settings
-    if (state.settings) {
-      Object.assign(this.settings, state.settings);
-      this.gridSize = state.settings.gridSize || 10;
-      this.snapToGrid = state.settings.snapToGrid !== false;
-    }
-
-    // Load counters
-    if (state.counters) {
-      this.roomCounter = state.counters.rooms || this.rooms.length;
-      this.objectCounter = state.counters.objects || this.objects.length;
-    }
-
-    this.emit('state-loaded', state);
-    this.emit('state-changed', this.getState());
-  }
-
-  /**
-   * Reset application to initial state
-   */
-  reset() {
-    this.rooms = [];
-    this.objects = [];
-    this.clearSelection();
-    this.roomCounter = 0;
-    this.objectCounter = 0;
-
-    this.emit('app-reset');
-    this.emit('state-changed', this.getState());
-  }
-}
-
-/**
- * Main Application Class
- * Orchestrates all components and manages the application lifecycle
- */
-class App {
-  constructor() {
-    this.state = new AppState();
-    this.canvasManager = null;
-    this.toolbarManager = null;
-    this.sidebarManager = null;
-    this.dragDropManager = null;
-    
-    this.init();
-  }
-
-  /**
-   * Initialize the application
-   */
-  init() {
-    console.log('Initializing Free Room Planning Board...');
-    
+  restore() {
     try {
-      // Initialize components (will be implemented in their respective files)
-      this.initializeComponents();
-      
-      // Set up global event listeners
-      this.setupGlobalEvents();
-      
-      // Load initial demo data (optional)
-      this.loadDemoData();
-      
-      console.log('Application initialized successfully');
-    } catch (error) {
-      console.error('Failed to initialize application:', error);
+      const data = localStorage.getItem(BOARD_KEY);
+      return data === null ? exampleBoard() : decodeBoard(JSON.parse(data));
+    } catch {
+      $('#save-status').dataset.error = 'true';
+      $('#save-status span:last-child').textContent = 'Local save unavailable';
+      return exampleBoard();
     }
   }
 
-  /**
-   * Initialize all application components
-   */
-  initializeComponents() {
-    // Initialize Canvas Manager
-    const canvasElement = document.getElementById('canvas');
-    if (canvasElement && window.CanvasManager) {
-      this.canvasManager = new CanvasManager(this);
+  save() {
+    const status = $('#save-status');
+    let label = 'Saved locally';
+    try {
+      localStorage.setItem(BOARD_KEY, JSON.stringify(this.model.board));
+      delete status.dataset.error;
+    } catch {
+      label = 'Local save unavailable';
+      status.dataset.error = 'true';
     }
+    const text = status.lastElementChild;
+    if (text.textContent !== label) text.textContent = label;
+  }
 
-    // Initialize Toolbar Manager
-    const toolbarElement = document.getElementById('toolbar');
-    if (toolbarElement && window.ToolbarManager) {
-      this.toolbarManager = new ToolbarManager(this);
+  bindActions() {
+    for (const button of all('[data-add]')) button.addEventListener('click', () => this.add(button.dataset.add));
+    for (const button of all('[data-mode]')) button.addEventListener('click', () => this.mode(button.dataset.mode));
+    for (const button of all('[data-drawer]')) button.addEventListener('click', () => this.setDrawer(button.dataset.drawer));
+
+    $('#undo').addEventListener('click', () => this.history('undo'));
+    $('#redo').addEventListener('click', () => this.history('redo'));
+    $('#snap').addEventListener('click', () => {
+      this.model.checkpoint();
+      this.model.board.settings.snapToGrid = !this.model.board.settings.snapToGrid;
+      this.commit();
+    });
+    $('#fit').addEventListener('click', () => this.canvas.fit());
+    $('#zoom-in').addEventListener('click', () => this.canvas.zoom(this.canvas.view.scale * 1.2));
+    $('#zoom-out').addEventListener('click', () => this.canvas.zoom(this.canvas.view.scale / 1.2));
+    $('#zoom-value').addEventListener('click', () => this.canvas.zoom(1));
+    this.search.addEventListener('input', () => this.renderLayers());
+    this.layerList.addEventListener('click', event => {
+      const button = event.target.closest('[data-layer]');
+      if (!button) return;
+      const entity = this.model.entities.find(item => item.id === button.dataset.layer);
+      this.select(entity);
+      this.canvas.reveal(entity);
+      if (this.mobile.matches) this.setDrawer('');
+    });
+    this.boardName.addEventListener('change', () => {
+      const name = this.boardName.value.trim() || 'Untitled plan';
+      if (this.model.board.name !== name) {
+        this.model.checkpoint();
+        this.model.board.name = name;
+        this.commit();
+      }
+      this.boardName.value = name;
+    });
+    this.boardName.addEventListener('keydown', event => {
+      if (event.key === 'Enter') this.boardName.blur();
+    });
+    $('#properties-form').addEventListener('submit', event => event.preventDefault());
+    for (const field of this.fields) {
+      field.addEventListener('change', () => this.editField(field));
+      field.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          this.editField(field);
+        }
+      });
     }
-
-    // Initialize Sidebar Manager
-    const sidebarElement = document.getElementById('json-sidebar');
-    if (sidebarElement && window.SidebarManager) {
-      this.sidebarManager = new SidebarManager(this);
+    $('#color-picker').addEventListener('change', event => {
+      const entity = this.model.selected;
+      if (entity?.type === 'object') this.change(entity, { color: event.target.value.toUpperCase() });
+    });
+    $('#rotate').addEventListener('click', () => this.rotate());
+    $('#duplicate').addEventListener('click', () => this.duplicate());
+    $('#remove').addEventListener('click', () => this.remove());
+    $('#data-button').addEventListener('click', () => {
+      this.renderJSON();
+      this.dataDialog.showModal();
+    });
+    $('#help-button').addEventListener('click', () => $('#help-dialog').showModal());
+    $('#new-board').addEventListener('click', () => this.replace(blankBoard(), 'Blank board created. Undo to restore the previous board.'));
+    for (const id of ['#load-example', '#empty-example']) {
+      $(id).addEventListener('click', () => this.replace(exampleBoard(), 'Example plan loaded.'));
     }
+    const fileInput = $('#import-file');
+    $('#import').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      fileInput.value = '';
+      if (file) this.import(file);
+    });
+    $('#export').addEventListener('click', () => this.export());
+    this.mobile.addEventListener('change', () => this.setDrawer(''));
+    document.addEventListener('keydown', event => this.keyDown(event));
+    document.addEventListener('keyup', event => {
+      if (event.code === 'Space') this.canvas.setSpace(false);
+    });
+    window.addEventListener('blur', () => {
+      this.canvas.setSpace(false);
+      this.canvas.cancel();
+    });
+  }
 
-    // Initialize Drag Drop Manager
-    if (window.DragDropManager) {
-      this.dragDropManager = new DragDropManager(this);
+  createSwatches() {
+    for (const color of COLORS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.setProperty('--swatch', color);
+      button.dataset.color = color;
+      button.title = color;
+      button.setAttribute('aria-label', `Set color to ${color}`);
+      button.addEventListener('click', () => {
+        const entity = this.model.selected;
+        if (entity?.type === 'object') this.change(entity, { color });
+      });
+      $('#swatches').append(button);
     }
   }
 
-  /**
-   * Set up global event listeners
-   */
-  setupGlobalEvents() {
-    // Handle keyboard shortcuts
-    document.addEventListener('keydown', (event) => {
-      this.handleKeyboardShortcuts(event);
-    });
+  editField(field) {
+    const entity = this.model.selected;
+    if (!entity) return;
+    const property = field.dataset.property;
+    let value = field.value.trim();
+    if (property === 'color') {
+      if (entity.type !== 'object') return;
+      value = normalizeColor(value);
+      if (!value) this.toast('Enter a hex color such as #77938F.');
+    } else if (property === 'name') {
+      if (!value) this.toast('Enter a name for this item.');
+    } else {
+      const minimum = property === 'width' || property === 'height' ? 0.01 : -GEOMETRY_LIMIT;
+      value = boardNumber(value, minimum);
+      if (value === null) this.toast('Enter a valid number within the supported range.');
+    }
 
-    // Handle window resize
-    window.addEventListener('resize', Utils.debounce(() => {
-      this.handleWindowResize();
-    }, 250));
-
-    // Handle application errors
-    window.addEventListener('error', (event) => {
-      console.error('Application error:', event.error);
-    });
-
-    // Handle unhandled promise rejections
-    window.addEventListener('unhandledrejection', (event) => {
-      console.error('Unhandled promise rejection:', event.reason);
-    });
+    if (value !== null && value !== '') {
+      const rotated = entity.rotation % 180 !== 0;
+      const fieldName = rotated ? { width: 'height', height: 'width' }[property] ?? property : property;
+      this.change(entity, { [fieldName]: value });
+    }
+    this.renderProperties(entity);
   }
 
-  /**
-   * Handle keyboard shortcuts
-   * @param {KeyboardEvent} event - Keyboard event
-   */
-  handleKeyboardShortcuts(event) {
-    // Don't handle shortcuts when typing in inputs
-    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+  setDrawer(name) {
+    const previous = this.drawer;
+    const mobile = this.mobile.matches;
+    this.drawer = mobile ? name : '';
+    for (const id of ['layers', 'properties']) {
+      const panel = document.getElementById(id);
+      const open = id === this.drawer;
+      panel.classList.toggle('drawer-open', open);
+      panel.inert = mobile && !open;
+      document.querySelector(`[data-drawer="${id}"]`).setAttribute('aria-expanded', open);
+    }
+    $('.drawer-backdrop').hidden = !this.drawer;
+    $('.editor').inert = Boolean(this.drawer);
+    $('.app-header').inert = Boolean(this.drawer);
+    if (this.drawer) {
+      document.getElementById(this.drawer).querySelector('.drawer-close').focus();
+    } else if (previous && mobile) {
+      document.querySelector(`[data-drawer="${previous}"]`).focus();
+    }
+  }
+
+  mode(mode) {
+    this.canvas.setMode(mode);
+    for (const button of all('[data-mode]')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  }
+
+  keyDown(event) {
+    if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && this.drawer) {
+      event.preventDefault();
+      this.setDrawer('');
+      return;
+    }
+    if (event.target.closest('input, textarea, [contenteditable]')) return;
+    const key = event.key.toLowerCase();
+    const modified = event.metaKey || event.ctrlKey;
+    if (event.altKey) return;
+    if (this.canvas.gesture) {
+      if (key === 'escape') {
+        event.preventDefault();
+        this.canvas.cancel();
+      }
+      return;
+    }
+    if (modified) {
+      if (key === 'z' || key === 'y') {
+        event.preventDefault();
+        this.history(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+      } else if (key === 'd' && this.model.selected) {
+        event.preventDefault();
+        this.duplicate();
+      }
       return;
     }
 
-    switch (event.key.toLowerCase()) {
-      case 'r':
-        if (!event.ctrlKey && !event.metaKey) {
-          event.preventDefault();
-          this.state.addRoom();
-        }
-        break;
-      
-      case 'o':
-        if (!event.ctrlKey && !event.metaKey) {
-          event.preventDefault();
-          this.state.addObject();
-        }
-        break;
-      
-      case 'delete':
-      case 'backspace':
-        if (this.state.selectedId) {
-          event.preventDefault();
-          this.state.deleteEntity(this.state.selectedId);
-        }
-        break;
-      
-      case 'escape':
-        event.preventDefault();
-        this.state.clearSelection();
-        break;
+    const selected = this.model.selected;
+    const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+    if (selected && arrows[key]) {
+      event.preventDefault();
+      const [dx, dy] = arrows[key];
+      const settings = this.model.board.settings;
+      const step = event.shiftKey || !settings.snapToGrid ? 1 : settings.gridSize;
+      if (this.change(selected, {
+        x: clamp(selected.x + dx * step, -GEOMETRY_LIMIT, GEOMETRY_LIMIT),
+        y: clamp(selected.y + dy * step, -GEOMETRY_LIMIT, GEOMETRY_LIMIT)
+      })) this.canvas.reveal(selected);
+      return;
+    }
+    if (event.repeat) return;
+    const actions = {
+      r: () => this.add('room'), o: () => this.add('object'), v: () => this.mode('select'),
+      h: () => this.mode('pan'), t: () => this.rotate(), f: () => this.canvas.fit(),
+      escape: () => this.select(null), delete: () => this.remove(), backspace: () => this.remove()
+    };
+    if (event.code === 'Space' && !event.target.closest('button')) {
+      event.preventDefault();
+      this.canvas.setSpace(true);
+    } else if (Object.hasOwn(actions, key)) {
+      event.preventDefault();
+      actions[key]();
     }
   }
 
-  /**
-   * Handle window resize
-   */
-  handleWindowResize() {
-    if (this.canvasManager && this.canvasManager.handleResize) {
-      this.canvasManager.handleResize();
+  select(entity) {
+    if (this.model.selected === entity) return;
+    this.model.select(entity);
+    this.canvas.paintSelection();
+    this.updateLayerSelection();
+    this.renderProperties(entity);
+    this.save();
+  }
+
+  add(type) {
+    const board = this.model.board;
+    const group = board[type + 's'];
+    const firstEntity = !board.rooms.length && !board.objects.length;
+    const room = this.model.selected?.type === 'room' ? this.model.selected : null;
+    const size = room && dimensions(room);
+    const center = this.canvas.visibleCenter();
+    const stagger = (group.length % 5) * 12;
+    const selectedRoom = type === 'object' && room;
+    let x = selectedRoom ? room.x + Math.max(0, (size.width - 64) / 2) + stagger : center.x - (type === 'room' ? 100 : 32) + stagger;
+    let y = selectedRoom ? room.y + Math.max(0, (size.height - 48) / 2) + stagger : center.y - (type === 'room' ? 75 : 24) + stagger;
+    if (type === 'room' && group.length) {
+      const touching = group.filter(entity => {
+        const size = dimensions(entity);
+        return x < entity.x + size.width && x + 200 > entity.x && y < entity.y + size.height && y + 150 > entity.y;
+      });
+      if (touching.length) x = group.reduce((right, entity) => Math.max(right, entity.x + dimensions(entity).width), x) + 20;
+    }
+
+    if (firstEntity) [x, y] = [0, 0];
+    const grid = board.settings.snapToGrid ? board.settings.gridSize : 1;
+    const position = value => clamp(Math.round(value / grid) * grid, -GEOMETRY_LIMIT, GEOMETRY_LIMIT);
+    if (this.search.value) this.search.value = '';
+    const entity = this.model.insert(type, { x: position(x), y: position(y) });
+    this.mode('select');
+    this.commit();
+    if (firstEntity) this.canvas.fit();
+    else this.canvas.reveal(entity);
+  }
+
+  duplicate() {
+    const entity = this.model.selected;
+    if (!entity) return;
+    const offset = this.model.board.settings.snapToGrid ? this.model.board.settings.gridSize * 2 : 20;
+    const copy = this.model.insert(entity.type, {
+      x: clamp(entity.x + offset, -GEOMETRY_LIMIT, GEOMETRY_LIMIT),
+      y: clamp(entity.y + offset, -GEOMETRY_LIMIT, GEOMETRY_LIMIT)
+    }, entity);
+    if (this.search.value) this.search.value = '';
+    this.commit();
+    this.canvas.reveal(copy);
+  }
+
+  rotate() {
+    const entity = this.model.selected;
+    if (entity) this.change(entity, { rotation: (entity.rotation + 90) % 360 });
+  }
+
+  remove() {
+    const entity = this.model.selected;
+    if (!entity) return;
+    if ($('#inspector-fields').contains(document.activeElement)) {
+      if (this.mobile.matches) $('.drawer-open .drawer-close').focus();
+      else this.canvas.viewport.focus();
+    }
+    this.model.remove(entity);
+    this.commit();
+    this.toast(`Deleted ${entity.name}. You can undo this.`);
+  }
+
+  change(entity, changes) {
+    if (!this.model.update(entity, changes)) return false;
+    this.commit();
+    return true;
+  }
+
+  history(direction) {
+    const entry = this.model.step(direction);
+    if (!entry) return;
+    this.commit();
+    if (entry.reframe) this.canvas.fit();
+    else if (this.model.selected) this.canvas.reveal(this.model.selected);
+  }
+
+  commit() {
+    this.render();
+    this.save();
+  }
+
+  render() {
+    const board = this.model.board;
+    const { snapToGrid, gridSize } = board.settings;
+    const rooms = board.rooms.length;
+    const objects = board.objects.length;
+    if (this.boardName.value !== board.name) this.boardName.value = board.name;
+    $('#board-count').textContent = `${rooms} ${rooms === 1 ? 'room' : 'rooms'} · ${objects} ${objects === 1 ? 'object' : 'objects'}`;
+    $('#grid-label').textContent = `Grid: ${gridSize} units`;
+    $('#empty-board').hidden = Boolean(rooms + objects);
+    $('#snap').setAttribute('aria-pressed', snapToGrid);
+    $('#undo').disabled = !this.model.past.length;
+    $('#redo').disabled = !this.model.future.length;
+    this.canvas.render();
+    this.canvas.paintView();
+    this.renderLayers();
+    this.renderProperties(this.model.selected);
+    if (this.dataDialog.open) this.renderJSON();
+  }
+
+  renderLayers() {
+    const search = this.search.value.trim().toLowerCase();
+    const focused = document.activeElement?.dataset.layer;
+    this.layerList.replaceChildren();
+    let matches = 0;
+    for (const [type, label, entities] of [
+      ['room', 'Rooms', this.model.board.rooms],
+      ['object', 'Objects', this.model.board.objects]
+    ]) {
+      const items = entities.filter(entity => entity.name.toLowerCase().includes(search));
+      if (search && !items.length) continue;
+      matches += items.length;
+      const section = document.createElement('section');
+      section.className = 'layer-group';
+      const heading = document.createElement('h3');
+      heading.textContent = label;
+      const count = document.createElement('span');
+      count.textContent = items.length;
+      heading.append(count);
+      section.append(heading);
+      for (const entity of items) section.append(this.layerButton(entity, type));
+      this.layerList.append(section);
+    }
+    if (!matches) {
+      const empty = document.createElement('p');
+      empty.className = 'layer-empty';
+      empty.textContent = search ? 'No layers match your search.' : 'Rooms and objects appear here.';
+      this.layerList.append(empty);
+    }
+    this.updateLayerSelection();
+    if (focused) {
+      const button = [...this.layerList.querySelectorAll('[data-layer]')].find(item => item.dataset.layer === focused);
+      (button ?? this.search).focus({ preventScroll: true });
     }
   }
 
-  /**
-   * Load demo data for testing
-   */
-  loadDemoData() {
-    // This is optional - can be removed for production
-    // Uncomment to load some sample data
-    /*
-    this.state.addRoom({ 
-      name: 'Living Room', 
-      x: 100, 
-      y: 100, 
-      width: 250, 
-      height: 180 
-    });
-    
-    this.state.addObject({ 
-      name: 'Sofa', 
-      x: 130, 
-      y: 130, 
-      width: 80, 
-      height: 40, 
-      color: '#4ECDC4' 
-    });
-    */
+  layerButton(entity, type) {
+    const button = document.createElement('button');
+    button.className = 'layer-item';
+    button.dataset.layer = entity.id;
+    const mark = document.createElement('span');
+    mark.className = 'layer-icon';
+    mark.innerHTML = type === 'room' ? icon('room') : '';
+    if (type === 'object') {
+      mark.classList.add('object-mark');
+      mark.style.setProperty('--swatch', entity.color);
+    }
+    const name = document.createElement('span');
+    name.className = 'layer-name';
+    name.textContent = entity.name;
+    const size = document.createElement('span');
+    size.className = 'layer-size';
+    const { width, height } = dimensions(entity);
+    size.textContent = `${formatNumber(width)} × ${formatNumber(height)}`;
+    button.append(mark, name, size);
+    return button;
   }
 
-  /**
-   * Get application instance
-   * @returns {App} Application instance
-   */
-  static getInstance() {
-    return window.app;
+  updateLayerSelection() {
+    for (const button of this.layerList.querySelectorAll('[data-layer]')) {
+      button.setAttribute('aria-pressed', button.dataset.layer === this.model.board.selection.selectedId);
+    }
+  }
+
+  renderProperties(entity) {
+    $('#inspector-fields').hidden = !entity;
+    $('#inspector-empty').hidden = Boolean(entity);
+    if (!entity) return;
+    const object = entity.type === 'object';
+    $('#selection-name').textContent = entity.name;
+    $('#selection-type').textContent = object ? 'Object' : 'Room';
+    $('#selection-icon').innerHTML = icon(entity.type);
+    $('#selection-icon').classList.toggle('object-selection', object);
+    $('#selection-icon').style.setProperty('--swatch', entity.color);
+    $('#rotation-value').textContent = `${entity.rotation}°`;
+    $('#color-section').hidden = !object;
+    this.renderValues(entity);
+    if (object) {
+      $('#color-picker').value = entity.color;
+      for (const button of all('#swatches button')) button.setAttribute('aria-pressed', button.dataset.color === entity.color);
+    }
+  }
+
+  renderValues(entity, preview = {}) {
+    const values = { ...entity, ...dimensions(entity), ...preview };
+    for (const field of this.fields) {
+      const value = String(values[field.dataset.property] ?? '');
+      if (field.value !== value) field.value = value;
+    }
+  }
+
+  updateZoom(scale, minimum) {
+    $('#zoom-value').textContent = `${Math.round(scale * 100)}%`;
+    $('#zoom-in').disabled = scale >= MAX_ZOOM;
+    $('#zoom-out').disabled = scale <= minimum;
+  }
+
+  renderJSON() {
+    $('#json-view').textContent = JSON.stringify(this.model.board, null, 2);
+  }
+
+  replace(board, message) {
+    this.canvas.cancel();
+    this.model.replace(board);
+    this.search.value = '';
+    this.dataDialog.close();
+    if (this.drawer) this.setDrawer('');
+    this.commit();
+    this.canvas.fit();
+    this.toast(message);
+  }
+
+  async import(file) {
+    const request = this.importRequest = (this.importRequest ?? 0) + 1;
+    try {
+      const board = decodeBoard(JSON.parse(await file.text()));
+      if (request === this.importRequest) this.replace(board, `Imported ${file.name}.`);
+    } catch (error) {
+      if (request === this.importRequest) this.toast(`Import failed. ${error.message}`);
+    }
+  }
+
+  export() {
+    const blob = new Blob([JSON.stringify(this.model.board, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (this.model.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'room-plan') + '.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.toast('Board exported.');
+  }
+
+  toast(message) {
+    const toast = $('#toast');
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => { toast.hidden = true; }, 4600);
   }
 }
 
-// Export classes for global access
-window.Entity = Entity;
-window.Room = Room;
-window.ObjectEntity = ObjectEntity;
-window.AppState = AppState;
-window.App = App;
+function formatNumber(value) {
+  return Math.round(value * 100) / 100;
+}
+
+new Roomboard();
