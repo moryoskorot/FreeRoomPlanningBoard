@@ -1,6 +1,6 @@
 # Free Room Planning Board
 
-Roomboard is a free, browser-based editor for sketching floor plans and arranging furniture. [Open the editor on GitHub Pages](https://moryoskorot.github.io/FreeRoomPlanningBoard/).
+Roomboard is a free, browser-based editor for sketching floor plans and arranging furniture. [Open Roomboard](https://freeroomplanningboard.nothing-casual.party/).
 
 ## Using the board
 
@@ -23,6 +23,10 @@ Open `src/index.html` directly or serve it from the repository root:
 python3 -m http.server 8000 --directory src
 ```
 
-Open [http://localhost:8000](http://localhost:8000). No build step or runtime dependencies are required. The GitHub Pages workflow publishes `src/` from `main`.
+Open [http://localhost:8000](http://localhost:8000). No build step or runtime dependencies are required.
+
+## Deploy
+
+Cloudflare Workers serves the files in `src/`. From the revision you want to publish, run `npx wrangler deploy` with an authenticated Wrangler session.
 
 The [original project notes](docs/PROJECT_SUMMARY.md) describe the first version of the editor.

@@ -1,0 +1,15 @@
+{
+  "name": "freeroomplanningboard",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./src"
+  },
+  "routes": [
+    {
+      "pattern": "freeroomplanningboard.nothing-casual.party",
+      "custom_domain": true
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}
